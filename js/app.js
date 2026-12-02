@@ -493,8 +493,9 @@ async function loadWeather() {
   } catch { /* offline: keep cached or typical values */ }
 }
 // iOS-style forecast: each day's low-high bar sits on a shared scale (the coolest low to the warmest high shown),
-// coloured by the temperature itself, blue when cold through green to yellow and orange when hot
-const WX_HUE = [[-10, [94, 92, 230]], [0, [64, 156, 255]], [8, [90, 200, 220]], [14, [140, 210, 160]], [20, [230, 214, 80]], [27, [255, 160, 60]], [34, [255, 90, 60]]];
+// coloured by the temperature itself in the app's tag colours: flight blue when cold, stay teal, train green,
+// ticket yellow, priority orange when hot
+const WX_HUE = [[-5, [47, 91, 211]], [5, [21, 120, 139]], [12, [31, 154, 104]], [19, [246, 193, 43]], [26, [242, 98, 46]], [33, [199, 54, 43]]];
 function wxHue(c) {
   const i = WX_HUE.findIndex(([t]) => c < t);
   if (i === 0) return `rgb(${WX_HUE[0][1]})`;
@@ -523,7 +524,7 @@ function wxStrip() {
       <span class="fc-hi">${temp(i.hi)}</span></div>`;
   }).join('');
   const typ = rows.some((r) => !r.i.live);
-  return `<div class="fc"><h3>${ico('days')}${rows.length}-day forecast${new Set(rows.map((r) => r.i.loc.label)).size > 1 ? '' : ' · ' + esc(rows[0].i.loc.label)}</h3>${body}${typ ? '<p class="fc-note">Dimmed days are typical values. The forecast fills in about two weeks ahead.</p>' : ''}</div>`;
+  return `<div class="stock fc"><h3>${ico('days')}${rows.length}-day forecast${new Set(rows.map((r) => r.i.loc.label)).size > 1 ? '' : ' · ' + esc(rows[0].i.loc.label)}</h3>${body}${typ ? '<p class="fc-note">Dimmed days are typical values. The forecast fills in about two weeks ahead.</p>' : ''}</div>`;
 }
 
 // ---------- currency converter ----------
