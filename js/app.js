@@ -467,7 +467,7 @@ function wxInfo(date) {
   if (f) {
     const [, icon, word] = wxCode(f.code);
     const extra = f.snow > 0 ? `snow ${f.snow} cm` : f.pop >= 30 ? `rain ${f.pop}%` : '';
-    return { loc, icon, word, hi: f.hi, lo: f.lo, extra, live: true };
+    return { loc, icon, word, hi: f.hi, lo: f.lo, pop: f.pop, snow: f.snow, extra, live: true };
   }
   return { loc, icon: 'temp', word: 'Typical', hi: loc.typical.hi, lo: loc.typical.lo, extra: loc.typical.note, live: false };
 }
@@ -480,22 +480,51 @@ async function loadWeather() {
   if (!trip.weather) return;
   wx = store.get('wx', {});
   if (wx.at && Date.now() - wx.at < 3 * 3600e3) return;
-  const days = {};
+  const days = {}, nowT = {};
   try {
     await Promise.all(Object.entries(trip.weather.locations).map(async ([key, loc]) => {
-      const u = `https://api.open-meteo.com/v1/forecast?latitude=${loc.lat}&longitude=${loc.lng}&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,snowfall_sum&timezone=auto&forecast_days=16`;
-      const d = (await (await fetch(u)).json()).daily;
+      const u = `https://api.open-meteo.com/v1/forecast?latitude=${loc.lat}&longitude=${loc.lng}&current=temperature_2m&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,snowfall_sum&timezone=auto&forecast_days=16`;
+      const j = await (await fetch(u)).json(), d = j.daily;
+      if (j.current) nowT[key] = j.current.temperature_2m;
       d.time.forEach((t, i) => { days[key + '|' + t] = { code: d.weather_code[i], hi: d.temperature_2m_max[i], lo: d.temperature_2m_min[i], pop: d.precipitation_probability_max[i] ?? 0, snow: Math.round(d.snowfall_sum[i] ?? 0) }; });
     }));
-    wx = { at: Date.now(), days }; store.set('wx', wx);
+    wx = { at: Date.now(), days, cur: nowT }; store.set('wx', wx);
     if (lastTab === 'more') { const el = $('#wxstrip'); if (el) el.innerHTML = wxStrip(); const v = $('#wxval'); if (v) v.textContent = wxNow(); } else if (lastTab !== 'map' && $('#sheet').hidden) route();
   } catch { /* offline: keep cached or typical values */ }
 }
-const wxStrip = () => legDays().map((d) => {
-  const i = wxInfo(d.date);
-  if (!i) return '';
-  return `<div class="wxrow ${i.live ? '' : 'typ'}"><b>${dayLabel(d.date, { weekday: 'short', day: 'numeric' })}</b>${ico('w-' + i.icon)}<span class="w">${esc(i.loc.label)}<small>${i.live ? esc(i.word) + (i.extra ? ', ' + esc(i.extra) : '') : 'Typical'}</small></span><span class="t">${temp(i.hi)} / ${temp(i.lo)}</span></div>`;
-}).join('');
+// iOS-style forecast: each day's low-high bar sits on a shared scale (the coolest low to the warmest high shown),
+// coloured by the temperature itself, blue when cold through green to yellow and orange when hot
+const WX_HUE = [[-10, [94, 92, 230]], [0, [64, 156, 255]], [8, [90, 200, 220]], [14, [140, 210, 160]], [20, [230, 214, 80]], [27, [255, 160, 60]], [34, [255, 90, 60]]];
+function wxHue(c) {
+  const i = WX_HUE.findIndex(([t]) => c < t);
+  if (i === 0) return `rgb(${WX_HUE[0][1]})`;
+  if (i < 0) return `rgb(${WX_HUE[WX_HUE.length - 1][1]})`;
+  const [t0, a] = WX_HUE[i - 1], [t1, b] = WX_HUE[i], k = (c - t0) / (t1 - t0);
+  return `rgb(${a.map((v, j) => Math.round(v + (b[j] - v) * k))})`;
+}
+function wxStrip() {
+  const tk = todayKey();
+  const rows = legDays().map((d) => ({ d, i: wxInfo(d.date) })).filter((r) => r.i);
+  if (!rows.length) return '';
+  const lo = Math.min(...rows.map((r) => r.i.lo)), hi = Math.max(...rows.map((r) => r.i.hi)), span = Math.max(hi - lo, 1);
+  const pos = (c) => ((Math.min(Math.max(c, lo), hi) - lo) / span * 100).toFixed(1);
+  let prevLoc = null;
+  const body = rows.map(({ d, i }) => {
+    const today = d.date === tk, many = new Set(rows.map((r) => r.i.loc.label)).size > 1;
+    const loc = many && i.loc.label !== prevLoc ? `<div class="fc-loc">${ico('sight')}${esc(i.loc.label)}</div>` : ''; prevLoc = i.loc.label;
+    const now = today && i.live && wx.cur && wx.cur[trip.weather.byDate[d.date]];
+    const drop = i.live && i.snow > 0 ? `${i.snow} cm` : i.live && i.pop >= 30 ? `${i.pop}%` : '';
+    const fill = `left:${pos(i.lo)}%;right:${(100 - pos(i.hi)).toFixed(1)}%;background:linear-gradient(90deg,${wxHue(i.lo)},${wxHue((i.lo + i.hi) / 2)},${wxHue(i.hi)})`;
+    return `${loc}<div class="fc-row${i.live ? '' : ' typ'}" title="${esc(i.loc.label)} · ${i.live ? esc(i.word) + (i.extra ? ', ' + esc(i.extra) : '') : 'Typical, no forecast yet'}">
+      <span class="fc-day"><b>${today ? 'Today' : dayLabel(d.date, { weekday: 'short' })}</b><small>${dayLabel(d.date, { day: 'numeric', month: 'short' })}</small></span>
+      <span class="fc-ic${drop ? ' wet' : ''}">${ico('w-' + i.icon, 'w-' + i.icon)}${drop ? `<em>${drop}</em>` : ''}</span>
+      <span class="fc-lo">${temp(i.lo)}</span>
+      <span class="fc-bar"><i style="${fill}"></i>${typeof now === 'number' ? `<u style="left:${pos(now)}%"></u>` : ''}</span>
+      <span class="fc-hi">${temp(i.hi)}</span></div>`;
+  }).join('');
+  const typ = rows.some((r) => !r.i.live);
+  return `<div class="fc"><h3>${ico('days')}${rows.length}-day forecast${new Set(rows.map((r) => r.i.loc.label)).size > 1 ? '' : ' · ' + esc(rows[0].i.loc.label)}</h3>${body}${typ ? '<p class="fc-note">Dimmed days are typical values. The forecast fills in about two weeks ahead.</p>' : ''}</div>`;
+}
 
 // ---------- currency converter ----------
 let fxs = {}; // one saved market rate per currency pair, e.g. USDJPY
@@ -593,7 +622,7 @@ function moreItems() {
     { id: 'currency', title: 'Currency', icon: 'coin', value: `<span id="fxval">${fxVal()}</span>`, body: () => `<div class="stock pad"><div class="fx"><label>${esc(c.localSymbol)} ${esc(c.local)}<input id="fx-local" class="field" inputmode="decimal" placeholder="0"></label><span>=</span><label>${esc(c.homeSymbol)} ${esc(c.home)}<input id="fx-home" class="field" inputmode="decimal" placeholder="0"></label></div>
       <div class="fxq">${[500, 1000, 3000, 5000, 10000].map((v) => `<button class="btn sm" data-fx="${v}">${esc(c.localSymbol)}${v.toLocaleString('en-US')}</button>`).join('')}</div>
       <p class="note" id="fxnote">${fxNote()}</p></div>` },
-    trip.weather && { id: 'weather', title: 'Weather', icon: 'w-part', value: `<span id="wxval">${esc(wxNow())}</span>`, body: () => `<div class="stock" id="wxstrip">${wxStrip()}</div>` },
+    trip.weather && { id: 'weather', title: 'Weather', icon: 'w-part', value: `<span id="wxval">${esc(wxNow())}</span>`, body: () => `<div id="wxstrip">${wxStrip()}</div>` },
     lists.length && { id: 'checklists', title: 'Checklists', icon: 'task', value: `${tot.done} / ${tot.all}`, body: () => { const chk = store.get('chk', {}); return lists.map((l) => { const done = l.items.filter((i) => chk[l.id + ':' + i.id]).length; return `<details class="stock list"><summary><span>${esc(l.title)}</span><span class="cnt" data-count="${l.id}">${done} / ${l.items.length}</span></summary>
       ${l.items.map((i) => `<label class="chk"><input type="checkbox" data-chk="${l.id}:${i.id}" ${chk[l.id + ':' + i.id] ? 'checked' : ''}><span>${esc(i.text)}</span></label>`).join('')}</details>`; }).join(''); } },
     plans.length && { id: 'plans', title: 'Plan switches', icon: 'list', value: esc(planVal(plans)), body: () => [...new Set(plans.map((p) => p.date))].map((d) => planSwitch(d)).join('') },
