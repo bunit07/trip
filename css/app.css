@@ -420,6 +420,8 @@ p { margin: 0; }
 .fc-ic em { font: 800 12.5px/1 var(--display); font-style: normal; color: var(--k-flight); }
 .fc-lo, .fc-hi { font: 800 18px/1 var(--display); text-align: right; }
 .fc-lo { color: var(--ink-3); }
+.fc-lo, .fc-hi { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; }
+.fc-lo small, .fc-hi small { font: 600 11.5px/1 var(--text); font-stretch: 100%; color: var(--ink-3); }
 .fc-bar { position: relative; height: 6px; border-radius: 3px; background: var(--soft); }
 .fc-bar i { position: absolute; top: 0; bottom: 0; min-width: 6px; border-radius: 3px; }
 .fc-bar u { position: absolute; top: 50%; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; background: var(--ink); box-shadow: 0 0 0 2px var(--stock); }
