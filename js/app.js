@@ -493,8 +493,10 @@ async function loadWeather() {
   } catch { /* offline: keep cached or typical values */ }
 }
 // iOS-style forecast: each day's low-high bar sits on a shared scale (the coolest low to the warmest high shown),
-// coloured by the temperature itself, blue when cold through green to yellow and orange when hot
-const WX_HUE = [[-10, [94, 92, 230]], [0, [64, 156, 255]], [8, [90, 200, 220]], [14, [140, 210, 160]], [20, [230, 214, 80]], [27, [255, 160, 60]], [34, [255, 90, 60]]];
+// coloured by the temperature itself like iOS Weather: light blue when cold, through yellow, to red when hot
+const WX_HUE = [[0, [100, 190, 250]], [8, [110, 210, 235]], [17, [246, 208, 70]], [25, [250, 150, 55]], [32, [235, 70, 58]]];
+// in Fahrenheit trips, the Celsius value in small grey under each number
+const tempC = (c) => (trip.weather.units === 'F' ? `<small>${Math.round(c)}°C</small>` : '');
 function wxHue(c) {
   const i = WX_HUE.findIndex(([t]) => c < t);
   if (i === 0) return `rgb(${WX_HUE[0][1]})`;
@@ -518,12 +520,12 @@ function wxStrip() {
     return `${loc}<div class="fc-row${i.live ? '' : ' typ'}" title="${esc(i.loc.label)} · ${i.live ? esc(i.word) + (i.extra ? ', ' + esc(i.extra) : '') : 'Typical, no forecast yet'}">
       <span class="fc-day"><b>${today ? 'Today' : dayLabel(d.date, { weekday: 'short' })}</b><small>${dayLabel(d.date, { day: 'numeric', month: 'short' })}</small></span>
       <span class="fc-ic${drop ? ' wet' : ''}">${ico('w-' + i.icon, 'w-' + i.icon)}${drop ? `<em>${drop}</em>` : ''}</span>
-      <span class="fc-lo">${temp(i.lo)}</span>
+      <span class="fc-lo">${temp(i.lo)}${tempC(i.lo)}</span>
       <span class="fc-bar"><i style="${fill}"></i>${typeof now === 'number' ? `<u style="left:${pos(now)}%"></u>` : ''}</span>
-      <span class="fc-hi">${temp(i.hi)}</span></div>`;
+      <span class="fc-hi">${temp(i.hi)}${tempC(i.hi)}</span></div>`;
   }).join('');
   const typ = rows.some((r) => !r.i.live);
-  return `<div class="fc"><h3>${ico('days')}${rows.length}-day forecast${new Set(rows.map((r) => r.i.loc.label)).size > 1 ? '' : ' · ' + esc(rows[0].i.loc.label)}</h3>${body}${typ ? '<p class="fc-note">Dimmed days are typical values. The forecast fills in about two weeks ahead.</p>' : ''}</div>`;
+  return `<div class="stock fc"><h3>${ico('days')}${rows.length}-day forecast${new Set(rows.map((r) => r.i.loc.label)).size > 1 ? '' : ' · ' + esc(rows[0].i.loc.label)}</h3>${body}${typ ? '<p class="fc-note">Dimmed days are typical values. The forecast fills in about two weeks ahead.</p>' : ''}</div>`;
 }
 
 // ---------- currency converter ----------
