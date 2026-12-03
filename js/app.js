@@ -104,6 +104,23 @@ function mapLinks(p) {
     apple: `https://maps.apple.com/?daddr=${encodeURIComponent(p.approx ? (p.address || p.name) : ll)}&dirflg=r`,
   };
 }
+// An airport place without its own terminal map gets the airport's official floor maps, matched by code or name.
+const AIRPORT_MAPS = [
+  [/\bIAH\b|bush intercontinental|george bush/i, 'https://www.fly2houston.com/iah/airport-maps'],
+  [/\bHOU\b|hobby/i, 'https://www.fly2houston.com/hou/maps'],
+  [/\bNRT\b|narita/i, 'https://www.narita-airport.jp/en/service/ud/guide/'],
+  [/\bHND\b|haneda/i, 'https://tokyo-haneda.com/en/floor/'],
+  [/\bKIX\b|kansai (international )?airport/i, 'https://www.kansai-airport.or.jp/en/map'],
+  [/\bNGO\b|centrair|chubu/i, 'https://www.centrair.jp/en/map/'],
+];
+function terminalMap(p) {
+  if (!p) return null;
+  if (p.map) return p.map;
+  const s = `${p.name || ''} ${p.address || ''}`;
+  if (!/airport|\b(IAH|HOU|NRT|HND|KIX|NGO)\b|空港/i.test(s)) return null;
+  const hit = AIRPORT_MAPS.find(([re]) => re.test(s));
+  return hit ? hit[1] : null;
+}
 const dirButtons = (p, more = '') => {
   const l = mapLinks(p);
   return `<a class="btn ink" href="${l.google}" target="_blank" rel="noopener">${ico('arrow')}Directions</a>${more}<a class="btn" href="${l.apple}" target="_blank" rel="noopener">Apple Maps</a>`;
@@ -858,7 +875,7 @@ function eventSheet(e) {
       ${e.story && e.type !== 'transit' ? `<p class="ps-story">${esc(e.story)}</p>` : ''}
       ${facts(e)}
       ${e.alerts.map((a) => `<div class="alert ${a.level}">${ico('alert')}<div>${a.html}</div></div>`).join('')}
-      ${p || b ? `<div class="btns">${p ? `<a class="btn ink" href="${mapLinks(p).google}" target="_blank" rel="noopener">${ico('arrow')}Directions</a>` : ''}${p && p.map ? `<a class="btn" href="${esc(p.map)}" target="_blank" rel="noopener">${ico('map')}Terminal map</a>` : ''}${b ? `<a class="btn ${p ? '' : 'ink'}" href="#/booking/${b.id}">${ico('ticket')}Booking</a>` : ''}</div>` : ''}
+      ${p || b ? `<div class="btns">${p ? `<a class="btn ink" href="${mapLinks(p).google}" target="_blank" rel="noopener">${ico('arrow')}Directions</a>` : ''}${terminalMap(p) ? `<a class="btn" href="${esc(terminalMap(p))}" target="_blank" rel="noopener">${ico('map')}Terminal map</a>` : ''}${b ? `<a class="btn ${p ? '' : 'ink'}" href="#/booking/${b.id}">${ico('ticket')}Booking</a>` : ''}</div>` : ''}
       ${richText(e)}
       ${kids.length ? `<div class="box"><h3>In this block · ${kids.length} stops</h3><ol class="kids">${kids.map((k) => `<li data-ev="${k.id}" role="button" tabindex="0"><span class="t">${fmtTime(k.start, k.tz)}</span><span class="n">${esc(k.title)}</span>${ico('chev')}</li>`).join('')}</ol></div>` : ''}
       ${p ? `<div class="perf"></div><div class="box"><h3>Where</h3><div class="name">${esc(p.name)}</div>
