@@ -1,6 +1,6 @@
 // Offline copy of the trip. Trip-agnostic: saves the app itself, the trip data, and every file
 // the trip data points at (booking documents, QR images, place photos).
-// - App files: served from the saved copy at once, refreshed in the background (no version bumps needed).
+// - App files: network first with a 2 s wait, then the saved copy (no version bumps needed).
 // - Trip data: network first with a short timeout, saved copy when the signal is gone.
 // - Documents and photos: saved copy first; new or changed files are fetched whenever the trip data changes.
 // Live data (weather, exchange rate, map tiles) stays network-only; the app keeps its own last values.
@@ -129,13 +129,16 @@ self.addEventListener('fetch', (ev) => {
     return;
   }
 
-  // the app itself: saved copy now, refreshed in the background for next time
+  // the app itself: network first with a short wait, so a new version shows on the very next open, and the
+  // saved copy when the signal is gone or slow (the network copy still lands in the saved one for next time).
+  // The fetch skips the browser's HTTP cache, which GitHub Pages lets keep files for 10 minutes.
   ev.respondWith((async () => {
-    const k = req.mode === 'navigate' ? abs('index.html') : key;
+    const nav = req.mode === 'navigate', k = nav ? abs('index.html') : key;
     const cache = await caches.open(SHELL);
+    const net = fetch(nav ? k : req.url, { cache: 'no-cache' }).then(async (r) => { if (r.ok && r.type === 'basic') await cache.put(k, r.clone()); return r; });
     const hit = await cache.match(k);
-    const net = fetch(req).then((r) => { if (r.ok && r.type === 'basic') cache.put(k, r.clone()); return r; });
-    if (hit) { ev.waitUntil(net.catch(() => {})); return hit; }
-    return net;
+    if (!hit) return net;
+    ev.waitUntil(net.catch(() => {}));
+    try { const r = await Promise.race([net, timeout(2000)]); return r.ok ? r : hit; } catch { return hit; }
   })());
 });
