@@ -92,8 +92,17 @@ function todayKey() {
   // the trip day we are "in": match against each day's own timezone
   const n = now();
   const hit = trip.days.find((d) => dateKey(n, d.tz) === d.date);
-  return hit ? hit.date : null;
+  if (hit) return hit.date;
+  // between days' calendars (a flight home lands after the last day's date has ended in its zone):
+  // stay on the day of what is happening now, else of what comes next, while the trip is still going
+  const leaf = trip.events.filter((e) => !e.group);
+  const cur = leaf.find((e) => new Date(e.start) <= n && n < new Date(e.end));
+  if (cur) return cur.date;
+  const next = leaf.find((e) => new Date(e.start) > n);
+  return next && leaf.some((e) => new Date(e.end) <= n) ? next.date : null;
 }
+// nothing is open on top of the screen, so it is safe to redraw it
+const calm = () => $('#sheet').hidden && $('#pass').hidden && $('#lightbox').hidden && $('#doc').hidden;
 
 // ---------- links ----------
 function mapLinks(p) {
@@ -399,22 +408,25 @@ const views = {
     const next = trip.events.filter((e) => !e.group && new Date(e.start) > n)[0];
     const musts = evs.filter((e) => e.critical && new Date(e.end) > n);
     const alerts = evs.filter((e) => new Date(e.end) > n).flatMap((e) => e.alerts.filter((a) => a.level === 'critical').map((a) => ({ e, a })));
-    let h = dayHead(tk);
+    let h = dayHead(tk), nextCard = '';
     if (next) {
       const p = trip.places[next.place];
       const sameDay = next.date === tk;
-      h += `<article class="tag next" data-ev="${next.id}" role="button" tabindex="0"><span class="eyelet"></span>
+      nextCard = `<article class="tag next" data-ev="${next.id}" role="button" tabindex="0"><span class="eyelet"></span>
         <div class="count" aria-label="Next, in ${dur(new Date(next.start) - n)}"><span class="in">in</span> ${countParts(new Date(next.start) - n)}</div>
         <h2 class="tag-t">${badges(next)}${esc(next.title)}</h2>
         <p class="tag-m">${sameDay ? '' : fmtDate(next.start, next.tz, { weekday: 'long' }) + ' · '}${timeRange(next)}${p ? ' · ' + esc(p.name) : ''}${next.cost ? ' · ' + esc(next.cost) : ''}</p>
         <div class="perf"></div>
-        <div class="acts">${p ? `<a class="btn ink" href="${mapLinks(p).google}" target="_blank" rel="noopener">${ico('arrow')}Directions</a>` : ''}<button class="btn ghost">Details</button>${next.booking && bookingById[next.booking] ? `<a class="btn ghost" href="#/booking/${next.booking}">${ico('ticket')}Ticket</a>` : ''}</div></article>`;
+        <div class="acts">${p && !(current && current.type === 'flight') ? `<a class="btn ink" href="${mapLinks(p).google}" target="_blank" rel="noopener">${ico('arrow')}Directions</a>` : ''}<button class="btn ghost">Details</button>${next.booking && bookingById[next.booking] ? `<a class="btn ghost" href="#/booking/${next.booking}">${ico('ticket')}Ticket</a>` : ''}</div></article>`;
     }
     if (current) {
       const pct = Math.min(100, ((n - new Date(current.start)) / (new Date(current.end) - new Date(current.start))) * 100);
-      h += `<article class="stock now" data-ev="${current.id}" role="button" tabindex="0"><div class="row1"><span class="t">${esc(current.title)}</span><span class="until">until ${fmtTime(current.end, current.endTz || current.tz)}</span></div>
-        <div class="progress" role="progressbar" aria-label="Now: ${esc(current.title)}" aria-valuenow="${Math.round(pct)}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></div></article>`;
-    }
+      const nowCard = `<article class="stock now" data-ev="${current.id}" role="button" tabindex="0"><div class="row1"><span class="t">${esc(current.title)}</span><span class="until">until ${fmtTime(current.end, current.endTz || current.tz)}</span></div>
+        <div class="progress" role="progressbar" aria-label="Now: ${esc(current.title)}" aria-valuenow="${Math.round(pct)}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></div>
+        ${current.booking && bookingById[current.booking] ? `<div class="acts"><a class="btn ink" href="#/booking/${current.booking}">${ico('ticket')}${current.type === 'flight' ? 'Boarding pass' : 'Ticket'}</a></div>` : ''}</article>`;
+      // something with a ticket is on now (a flight, a lesson): it leads, so its pass is one tap away
+      h += current.booking && bookingById[current.booking] ? nowCard + nextCard : nextCard + nowCard;
+    } else h += nextCard;
     h += planSwitch(tk);
     if (musts.length || alerts.length) {
       h += `<h2 class="sec">Don't miss today</h2>`;
@@ -506,7 +518,7 @@ async function loadWeather() {
       d.time.forEach((t, i) => { days[key + '|' + t] = { code: d.weather_code[i], hi: d.temperature_2m_max[i], lo: d.temperature_2m_min[i], pop: d.precipitation_probability_max[i] ?? 0, snow: Math.round(d.snowfall_sum[i] ?? 0) }; });
     }));
     wx = { at: Date.now(), days, cur: nowT }; store.set('wx', wx);
-    if (lastTab === 'more') { const el = $('#wxstrip'); if (el) el.innerHTML = wxStrip(); const v = $('#wxval'); if (v) v.textContent = wxNow(); } else if (lastTab !== 'map' && $('#sheet').hidden) route();
+    if (lastTab === 'more') { const el = $('#wxstrip'); if (el) el.innerHTML = wxStrip(); const v = $('#wxval'); if (v) v.textContent = wxNow(); } else if (lastTab !== 'map' && calm() && !/^#\/(event|booking)/.test(location.hash)) route();
   } catch { /* offline: keep cached or typical values */ }
 }
 // iOS-style forecast: each day's low-high bar sits on a shared scale (the coolest low to the warmest high shown),
@@ -1640,10 +1652,10 @@ let fitT;
 window.addEventListener('resize', () => { clearTimeout(fitT); fitT = setTimeout(fitStory, 150); });
 document.fonts?.ready.then(fitStory);
 // keep "now / next" fresh while the app is open
-setInterval(() => { if (lastTab === 'today' && $('#sheet').hidden && $('#pass').hidden &&!/^#\/(event|booking)/.test(location.hash)) route(); }, 60000);
+setInterval(() => { if (lastTab === 'today' && calm() && !/^#\/(event|booking)/.test(location.hash)) route(); }, 60000);
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden && wake === null && !$('#lightbox').hidden) keepAwake();
-  if (!document.hidden && lastTab === 'today' && $('#sheet').hidden && $('#pass').hidden) route();
+  if (!document.hidden && lastTab === 'today' && calm() && !/^#\/(event|booking)/.test(location.hash)) route();
 });
 
 (async function boot() {
