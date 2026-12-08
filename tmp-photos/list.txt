@@ -1,6 +1,0 @@
-ocastle_a|Osaka_Castle_2022-04-23.jpg
-ocastle_b|20190121_Osaka_Castle-1.jpg
-denden_a|Den-Den_Town,_Nipponbashi,_Osaka_-_Jul_12,_2023.jpg
-denden_b|Den_Den_Town,_Osaka_(44195719941).jpg
-shinsekai_a|Shinsekai_Tsutenkaku_at_night_2022-04-23.jpg
-shinsekai_b|Tsutenkaku_Tower,_Shinsekai_(44147478362).jpg
