@@ -117,26 +117,62 @@
  },
  "ocastle_a": {
   "file": "Osaka_Castle_2022-04-23.jpg",
-  "error": "<HTTPError 429: 'Too Many Requests'>"
+  "artist": "Dick Thomas Johnson",
+  "license": "CC BY 2.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Osaka_Castle_2022-04-23.jpg",
+  "size": [
+   6000,
+   4000
+  ]
  },
  "ocastle_b": {
   "file": "20190121_Osaka_Castle-1.jpg",
-  "error": "<HTTPError 429: 'Too Many Requests'>"
+  "artist": "<a href=\"//commons.wikimedia.org/wiki/User:Balon_Greyjoy\" title=\"User:Balon Greyjoy\">Balon Greyjoy</a>",
+  "license": "CC0",
+  "page": "https://commons.wikimedia.org/wiki/File:20190121_Osaka_Castle-1.jpg",
+  "size": [
+   4861,
+   3241
+  ]
  },
  "denden_a": {
   "file": "Den-Den_Town,_Nipponbashi,_Osaka_-_Jul_12,_2023.jpg",
-  "error": "<HTTPError 429: 'Too Many Requests'>"
+  "artist": "<a rel=\"nofollow\" class=\"external text\" href=\"https://www.flickr.com/people/7489441@N06\">Clemens Vasters</a>",
+  "license": "CC BY 2.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Den-Den_Town,_Nipponbashi,_Osaka_-_Jul_12,_2023.jpg",
+  "size": [
+   6960,
+   4640
+  ]
  },
  "denden_b": {
   "file": "Den_Den_Town,_Osaka_(44195719941).jpg",
-  "error": "<HTTPError 429: 'Too Many Requests'>"
+  "artist": "<a rel=\"nofollow\" class=\"external text\" href=\"https://www.flickr.com/people/63503049@N03\">Fabio Achilli</a> from Milano, Italy",
+  "license": "CC BY 2.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Den_Den_Town,_Osaka_(44195719941).jpg",
+  "size": [
+   2592,
+   4177
+  ]
  },
  "shinsekai_a": {
   "file": "Shinsekai_Tsutenkaku_at_night_2022-04-23.jpg",
-  "error": "<HTTPError 429: 'Too Many Requests'>"
+  "artist": "Dick Thomas Johnson",
+  "license": "CC BY 2.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Shinsekai_Tsutenkaku_at_night_2022-04-23.jpg",
+  "size": [
+   6000,
+   4000
+  ]
  },
  "shinsekai_b": {
   "file": "Tsutenkaku_Tower,_Shinsekai_(44147478362).jpg",
-  "error": "<HTTPError 429: 'Too Many Requests'>"
+  "artist": "<a rel=\"nofollow\" class=\"external text\" href=\"https://www.flickr.com/people/63503049@N03\">Fabio Achilli</a> from Milano, Italy",
+  "license": "CC BY 2.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Tsutenkaku_Tower,_Shinsekai_(44147478362).jpg",
+  "size": [
+   2592,
+   4608
+  ]
  }
 }
